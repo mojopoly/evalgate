@@ -21,14 +21,14 @@ class Gates:
 @dataclass(frozen=True, slots=True)
 class Result:
     fixture_id: str
-    score: int
+    score: float
     label: int | None
     expected_range: tuple[int, int] | None
     never_flag_hits: list[str]
     cost_usd: float
 
     @property
-    def abs_error(self) -> int | None:
+    def abs_error(self) -> float | None:
         return None if self.label is None else abs(self.score - self.label)
 
     @property
