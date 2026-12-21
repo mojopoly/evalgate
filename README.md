@@ -30,6 +30,7 @@ One method. Return the score, the spans you flagged and what the call cost.
 ```python
 from evalgate import Scored
 
+
 class MyScorer:
     def score(self, text: str) -> Scored:
         ...
@@ -77,6 +78,36 @@ result: FAIL
   mixed-01: flagged protected span(s) ['from $41k to $26k a month']
   mean cost $0.0410 is over $0.03
 ```
+
+## With Inspect AI
+
+Already running evals in [Inspect](https://inspect.aisi.org.uk)? Keep your task, gate its log.
+
+```
+uv add "evalgate[inspect] @ git+https://github.com/mojopoly/evalgate"
+```
+
+`fixtures_dataset()` loads the same fixture files as an Inspect dataset. Each sample carries its `label`, `expected_range` and `never_flag_spans` in metadata, and the label doubles as the target.
+
+```python
+from inspect_ai import Task, task
+from evalgate.inspect_support import fixtures_dataset
+
+@task
+def post_scoring():
+    return Task(dataset=fixtures_dataset("fixtures"), solver=..., scorer=...)
+```
+
+Your scorer returns the numeric score as `Score.value` and puts the spans it flagged in `Score.metadata["flagged_spans"]`. Then gate the finished log:
+
+```
+inspect eval examples/post_scoring/inspect_task.py --model anthropic/claude-haiku-5-5
+evalgate inspect logs/<log>.eval --mae-max 1.0 --cost-max 0.03
+```
+
+Cost comes from Inspect's own model usage, so the cost gate needs a priced run. If Inspect has no price for your model, pass `--model-cost-config`, or leave out `--cost-max`. A log with several scorers needs `--scorer NAME`. A log whose eval errored or was cancelled is rejected with exit code 2, since a partial run can't pass a gate.
+
+[`examples/post_scoring/inspect_task.py`](examples/post_scoring/inspect_task.py) is the full task: structured output on a Pydantic schema, spans filtered to text that's really in the post, and a mean metric for the Inspect viewer.
 
 ## In CI
 

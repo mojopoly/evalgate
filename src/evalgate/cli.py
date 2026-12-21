@@ -1,4 +1,5 @@
 """evalgate run FIXTURES --scorer module:attr [--mae-max 1.0] [--cost-max 0.03] [--json out.json]
+evalgate inspect LOG [--scorer NAME] [--mae-max 1.0] [--cost-max 0.03] [--json out.json]
 
 Exit code 0 on pass, 1 on fail, 2 on bad input. Drop it into CI after any prompt change.
 """
@@ -33,16 +34,32 @@ def main(argv: list[str] | None = None) -> int:
     run_cmd.add_argument("--mae-max", type=float, default=1.0)
     run_cmd.add_argument("--cost-max", type=float, default=None)
     run_cmd.add_argument("--json", type=Path, default=None, help="write the full report here")
+    inspect_cmd = sub.add_parser("inspect", help="apply the gates to a finished Inspect eval log")
+    inspect_cmd.add_argument("log", type=Path)
+    inspect_cmd.add_argument("--scorer", default=None, help="score name, if the log has several")
+    inspect_cmd.add_argument("--mae-max", type=float, default=1.0)
+    inspect_cmd.add_argument("--cost-max", type=float, default=None)
+    inspect_cmd.add_argument("--json", type=Path, default=None, help="write the full report here")
     args = parser.parse_args(argv)
+    gates = Gates(mae_max=args.mae_max, cost_max_usd=args.cost_max)
 
     try:
-        fixtures = load_fixtures(args.fixtures)
-        scorer = _load_scorer(args.scorer)
-    except (ValueError, ImportError, AttributeError) as exc:
+        if args.command == "inspect":
+            from evalgate.inspect_support import gate_log
+
+            report = gate_log(args.log, gates, scorer=args.scorer)
+        else:
+            report = run(_load_scorer(args.scorer), load_fixtures(args.fixtures), gates)
+    except ImportError as exc:
+        hint = (
+            " (install evalgate[inspect] to read Inspect logs)" if args.command == "inspect" else ""
+        )
+        print(f"evalgate: {exc}{hint}", file=sys.stderr)
+        return 2
+    except (ValueError, AttributeError, FileNotFoundError) as exc:
         print(f"evalgate: {exc}", file=sys.stderr)
         return 2
 
-    report = run(scorer, fixtures, Gates(mae_max=args.mae_max, cost_max_usd=args.cost_max))
     print(report.format())
     if args.json:
         args.json.write_text(json.dumps(report.to_dict(), indent=2), encoding="utf-8")

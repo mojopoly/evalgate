@@ -1,6 +1,6 @@
 [project]
 name = "evalgate"
-version = "0.1.0"
+version = "0.2.0"
 description = "A CI gate for LLM features: fixtures in, pass or fail out, with accuracy, safety and cost thresholds."
 readme = "README.md"
 license = "MIT"
@@ -10,12 +10,13 @@ dependencies = ["pydantic>=2.7"]
 
 [project.optional-dependencies]
 claude = ["anthropic>=1.0"]
+inspect = ["inspect-ai>=0.3.290"]
 
 [project.scripts]
 evalgate = "evalgate.cli:main"
 
 [dependency-groups]
-dev = ["pytest>=8", "ruff>=0.5", "anthropic>=1.0"]
+dev = ["pytest>=8", "ruff>=0.5", "anthropic>=1.0", "inspect-ai>=0.3.290"]
 
 [build-system]
 requires = ["hatchling"]
